@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Assistência & Revenda Pro v9.1</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root { --primary: #2563eb; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --purple: #8b5cf6; --dark: #0f172a; --bg: #f1f5f9; }
+        body { background: var(--bg); padding-bottom: 90px; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        .page { display: none; padding: 15px; }
+        .page.active { display: block; }
+        .card-custom { background: white; border-radius: 15px; padding: 15px; margin-bottom: 12px; border-left: 6px solid var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .border-revenda { border-left-color: var(--purple) !important; }
+        .border-pago { border-left-color: var(--success) !important; }
+        .stat-card { background: var(--dark); color: white; border-radius: 20px; padding: 20px; margin-bottom: 15px; }
+        .nav-bottom { position: fixed; bottom: 0; width: 100%; background: white; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #ddd; z-index: 2000; }
+        .nav-item { text-align: center; color: #64748b; border: none; background: none; flex: 1; font-size: 10px; font-weight: bold; cursor: pointer; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 22px; display: block; }
+        .full-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 3000; display: none; padding: 20px; overflow-y: auto; }
+        .gasto-item { background: #f8fafc; padding: 10px; border-radius: 12px; margin-bottom: 8px; display: flex; gap: 5px; border: 1px solid #e2e8f0; }
+        .preview-img { width: 70px; height: 70px; object-fit: cover; border-radius: 10px; margin: 4px; border: 2px solid #eee; }
+        /* Cores Finanças */
+        .text-purple { color: var(--purple) !important; }
+        .border-purple { border-left-color: var(--purple) !important; }
+    </style>
+</head>
+<body>
+
+<div id="aba-os" class="page active">
+    <div class="stat-card">
+        <div class="row text-center">
+            <div class="col">
+                <small class="opacity-75">PENDENTE</small>
+                <h4 id="os-pendente" class="m-0 text-warning fw-bold">R$ 0,00</h4>
+            </div>
+            <div class="col border-start border-secondary">
+                <small class="opacity-75">RECEBIDO</small>
+                <h4 id="os-pago" class="m-0 text-success fw-bold">R$ 0,00</h4>
+            </div>
+        </div>
+    </div>
+    <button class="btn btn-primary w-100 p-3 fw-bold mb-3 shadow rounded-4" onclick="abrirOS()">+ NOVA ORDEM DE SERVIÇO</button>
+    <div id="listaOS"></div>
+</div>
+
+<div id="aba-revenda" class="page">
+    <h5 class="fw-bold mb-3">Estoque de Revenda</h5>
+    <button class="btn btn-dark w-100 p-3 fw-bold mb-3 shadow rounded-4" onclick="abrirRevenda()" style="background: var(--purple); border: none;">+ CADASTRAR REVENDA</button>
+    <div id="listaRevenda"></div>
+</div>
+
+<div id="aba-financas" class="page">
+    <h5 class="fw-bold mb-3">Painel Financeiro</h5>
+    <div class="stat-card mb-3 text-center">
+        <small class="opacity-75">LUCRO LÍQUIDO TOTAL</small>
+        <h2 id="fin-lucro-total" class="fw-bold text-success">R$ 0,00</h2>
+    </div>
+    
+    <div class="bg-white p-3 rounded-4 shadow-sm mb-3 text-center">
+        <canvas id="lucroChart" style="width:100%; max-height:180px;"></canvas>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <div class="bg-white p-3 rounded-4 border-start border-4 border-primary shadow-sm">
+                <small class="text-muted">Lucro OS</small>
+                <div id="fin-lucro-os" class="fw-bold text-primary">R$ 0,00</div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="bg-white p-3 rounded-4 border-start border-4 border-purple shadow-sm">
+                <small class="text-muted">Lucro Revenda</small>
+                <div id="fin-lucro-rev" class="fw-bold text-purple">R$ 0,00</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-custom border-danger bg-white mb-3">
+        <h6 class="fw-bold text-danger">Total Gasto (Saídas)</h6>
+        <h4 id="fin-gasto-total" class="fw-bold">R$ 0,00</h4>
+        <div id="detalhe-gastos" class="small text-muted mt-1"></div>
+    </div>
+</div>
+
+<div id="form-os" class="full-overlay">
+    <div class="d-flex justify-content-between mb-4">
+        <h4 class="fw-bold">Ordem de Serviço</h4>
+        <button class="btn-close" onclick="fecharForm('form-os')"></button>
+    </div>
+    <input type="text" id="os-cli" class="form-control mb-2 p-3" placeholder="Nome do Cliente">
+    <input type="tel" id="os-tel" class="form-control mb-2 p-3" placeholder="WhatsApp">
+    <input type="text" id="os-apa" class="form-control mb-3 p-3" placeholder="Aparelho">
+    
+    <div class="form-check form-switch p-3 bg-light rounded-3 mb-3 border d-flex justify-content-between align-items-center">
+        <label class="fw-bold text-danger">⚠️ Não liga?</label>
+        <input class="form-check-input" type="checkbox" id="os-morto-check">
+    </div>
+
+    <div id="os-reparos-cont"></div>
+    <button class="btn btn-outline-dark btn-sm w-100 mb-4" onclick="addLinhaReparo('os-reparos-cont')">+ Add Item/Peça</button>
+    
+    <input type="number" id="os-total" class="form-control p-3 fw-bold text-success mb-3" placeholder="Valor Cobrado R$">
+    
+    <div class="form-check form-switch p-3 bg-light rounded-3 mb-4 border d-flex justify-content-between align-items-center">
+        <label class="fw-bold text-success">PAGO?</label>
+        <input class="form-check-input" type="checkbox" id="os-pago-check">
+    </div>
+
+    <input type="file" class="form-control mb-3" accept="image/*" multiple onchange="uploadFoto(this, 'os')">
+    <div id="os-fotos-cont" class="d-flex flex-wrap mb-4"></div>
+
+    <div class="row g-2">
+        <div class="col-6"><button class="btn btn-dark w-100 p-3 fw-bold" onclick="zapOS()">WHATSAPP</button></div>
+        <div class="col-6"><button class="btn btn-primary w-100 p-3 fw-bold" onclick="salvarOS()">SALVAR</button></div>
+    </div>
+</div>
+
+<div id="form-revenda" class="full-overlay">
+    <div class="d-flex justify-content-between mb-4">
+        <h4 class="fw-bold">Nova Revenda</h4>
+        <button class="btn-close" onclick="fecharForm('form-revenda')"></button>
+    </div>
+    <input type="text" id="rev-apa" class="form-control mb-2 p-3" placeholder="Aparelho">
+    <input type="number" id="rev-custo-compra" class="form-control mb-3 p-3" placeholder="Preço de Compra (R$)">
+    <div id="rev-gastos-cont"></div>
+    <button class="btn btn-outline-dark btn-sm w-100 mb-4" onclick="addLinhaReparo('rev-gastos-cont')">+ Add Gasto Peça</button>
+    <input type="number" id="rev-venda" class="form-control p-3 fw-bold text-primary mb-3" placeholder="Preço de Venda (R$)">
+    <div class="form-check form-switch p-3 bg-light rounded-3 mb-4 border d-flex justify-content-between align-items-center">
+        <label class="fw-bold text-success">VENDIDO?</label>
+        <input class="form-check-input" type="checkbox" id="rev-vendido">
+    </div>
+    <input type="file" class="form-control mb-3" accept="image/*" multiple onchange="uploadFoto(this, 'rev')">
+    <div id="rev-fotos-cont" class="d-flex flex-wrap mb-4"></div>
+    <button class="btn btn-primary w-100 p-3 fw-bold" onclick="salvarRevenda()">SALVAR NO ESTOQUE</button>
+</div>
+
+<nav class="nav-bottom shadow">
+    <div class="nav-item active" onclick="mudarAba('aba-os', this)"><i class="bi bi-wrench"></i>OS</div>
+    <div class="nav-item" onclick="mudarAba('aba-revenda', this)"><i class="bi bi-phone"></i>Revenda</div>
+    <div class="nav-item" onclick="mudarAba('aba-financas', this)"><i class="bi bi-graph-up"></i>Finanças</div>
+</nav>
+
+<script>
+    // 1. NAVEGAÇÃO
+    function mudarAba(id, elemento) {
+        document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById(id).style.display = 'block';
+        elemento.classList.add('active');
+        if(id === 'aba-financas') setTimeout(atualizarGrafico, 200);
+    }
+
+    function fecharForm(id) { document.getElementById(id).style.display = 'none'; }
+    
+    // 2. DADOS
+    let db_os = JSON.parse(localStorage.getItem('db_os_v91') || '[]');
+    let db_rev = JSON.parse(localStorage.getItem('db_rev_v91') || '[]');
+    let fotosTemp = []; let editOS = null; let editRev = null; let myChart = null;
+
+    function addLinhaReparo(contId, desc = '', valor = '') {
+        const div = document.createElement('div');
+        div.className = 'gasto-item';
+        div.innerHTML = `<input type="text" class="form-control form-control-sm border-0 g-desc" placeholder="Item" value="${desc}"><input type="number" class="form-control form-control-sm border-0 g-valor" placeholder="Custo" style="width:70px" value="${valor}"><button class="btn btn-sm text-danger border-0" onclick="this.parentElement.remove()">×</button>`;
+        document.getElementById(contId).appendChild(div);
+    }
+
+    function uploadFoto(input, tipo) {
+        if (!input.files) return;
+        Array.from(input.files).forEach(file => {
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.src = e.target.result;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const max = 600; let w = img.width, h = img.height;
+                    if(w > max) { h *= max/w; w = max; }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    fotosTemp.push(canvas.toDataURL('image/jpeg', 0.6));
+                    renderFotosForm(tipo);
+                };
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function renderFotosForm(tipo) {
+        const cont = document.getElementById(tipo === 'os' ? 'os-fotos-cont' : 'rev-fotos-cont');
+        cont.innerHTML = fotosTemp.map((f, i) => `<div class="position-relative"><img src="${f}" class="preview-img"><button class="btn btn-danger btn-sm position-absolute top-0 end-0" style="border-radius:50%;width:20px;height:20px;padding:0;" onclick="fotosTemp.splice(${i},1);renderFotosForm('${tipo}')">×</button></div>`).join('');
+    }
+
+    function abrirOS(id = null) {
+        editOS = id; fotosTemp = [];
+        document.getElementById('form-os').style.display = 'block';
+        document.getElementById('os-reparos-cont').innerHTML = '';
+        if(id) {
+            const o = db_os.find(x => x.id === id);
+            document.getElementById('os-cli').value = o.cliente;
+            document.getElementById('os-tel').value = o.tel;
+            document.getElementById('os-apa').value = o.aparelho;
+            document.getElementById('os-total').value = o.total;
+            document.getElementById('os-morto-check').checked = o.morto;
+            document.getElementById('os-pago-check').checked = o.pago;
+            (o.reparos || []).forEach(r => addLinhaReparo('os-reparos-cont', r.d, r.v));
+            fotosTemp = o.fotos || [];
+        } else {
+            addLinhaReparo('os-reparos-cont');
+        }
+        renderFotosForm('os');
+    }
+
+    function salvarOS() {
+        const reparos = []; let custo = 0;
+        document.querySelectorAll('#os-reparos-cont .gasto-item').forEach(i => {
+            const d = i.querySelector('.g-desc').value, v = parseFloat(i.querySelector('.g-valor').value) || 0;
+            if(d) { reparos.push({d, v}); custo += v; }
+        });
+        const data = {
+            id: editOS || Date.now(),
+            cliente: document.getElementById('os-cli').value, tel: document.getElementById('os-tel').value,
+            aparelho: document.getElementById('os-apa').value, reparos, custo,
+            total: parseFloat(document.getElementById('os-total').value) || 0,
+            morto: document.getElementById('os-morto-check').checked,
+            pago: document.getElementById('os-pago-check').checked,
+            fotos: fotosTemp, data: new Date().toLocaleDateString('pt-BR')
+        };
+        if(editOS) db_os[db_os.findIndex(x => x.id === editOS)] = data; else db_os.unshift(data);
+        localStorage.setItem('db_os_v91', JSON.stringify(db_os));
+        fecharForm('form-os'); renderTudo();
+    }
+
+    function zapOS() {
+        const tel = document.getElementById('os-tel').value.replace(/\D/g,'');
+        let msg = `*🛠️ ORÇAMENTO TÉCNICO*\n\nOlá, segue o orçamento para o seu: *${document.getElementById('os-apa').value}*\n\n*📋 SERVIÇOS:*\n`;
+        document.querySelectorAll('#os-reparos-cont .gasto-item').forEach(i => {
+            if(i.querySelector('.g-desc').value) msg += `✅ ${i.querySelector('.g-desc').value}\n`;
+        });
+        msg += `\n*💰 TOTAL: R$ ${document.getElementById('os-total').value}*\n`;
+        if(document.getElementById('os-morto-check').checked) msg += `\n*:⚠️ TERMO DE RESPONSABILIDADE:*
+Este aparelho foi entregue *SEM LIGAR*. Não foi possível realizar testes de bancada em periféricos (Câmeras, Wi-Fi, Sensores). O valor acima é para o reparo principal. Defeitos ocultos serão informados posteriormente.
+\n`;
+        msg += `\n*Podemos seguir com o serviço?*.*`;
+        window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`);
+    }
+
+    function abrirRevenda(id = null) {
+        editRev = id; fotosTemp = [];
+        document.getElementById('form-revenda').style.display = 'block';
+        document.getElementById('rev-gastos-cont').innerHTML = '';
+        if(id) {
+            const r = db_rev.find(x => x.id === id);
+            document.getElementById('rev-apa').value = r.aparelho;
+            document.getElementById('rev-custo-compra').value = r.custoCompra;
+            document.getElementById('rev-venda').value = r.venda;
+            document.getElementById('rev-vendido').checked = r.vendido;
+            (r.gastosExtra || []).forEach(g => addLinhaReparo('rev-gastos-cont', g.d, g.v));
+            fotosTemp = r.fotos || [];
+        } else {
+            addLinhaReparo('rev-gastos-cont');
+        }
+        renderFotosForm('rev');
+    }
+
+    function salvarRevenda() {
+        const gastos = []; let extra = 0;
+        document.querySelectorAll('#rev-gastos-cont .gasto-item').forEach(i => {
+            const d = i.querySelector('.g-desc').value, v = parseFloat(i.querySelector('.g-valor').value) || 0;
+            if(d) { gastos.push({d, v}); extra += v; }
+        });
+        const data = {
+            id: editRev || Date.now(), aparelho: document.getElementById('rev-apa').value,
+            custoCompra: parseFloat(document.getElementById('rev-custo-compra').value) || 0,
+            gastosExtra: gastos, custoTotal: (parseFloat(document.getElementById('rev-custo-compra').value) || 0) + extra,
+            venda: parseFloat(document.getElementById('rev-venda').value) || 0,
+            vendido: document.getElementById('rev-vendido').checked, fotos: fotosTemp
+        };
+        if(editRev) db_rev[db_rev.findIndex(x => x.id === editRev)] = data; else db_rev.unshift(data);
+        localStorage.setItem('db_rev_v91', JSON.stringify(db_rev));
+        fecharForm('form-revenda'); renderTudo();
+    }
+
+    function renderTudo() {
+        const lOS = document.getElementById('listaOS'); lOS.innerHTML = '';
+        let pen = 0, pag = 0, l_os = 0, g_os = 0;
+        db_os.forEach((o) => {
+            g_os += (o.custo || 0);
+            if(o.pago) { pag += o.total; l_os += (o.total - o.custo); } else { pen += o.total; }
+            lOS.innerHTML += `<div class="card-custom ${o.pago?'border-pago':''}" onclick="abrirOS(${o.id})">
+                <div class="fw-bold">${o.aparelho}</div>
+                <div class="small text-muted">${o.cliente} | R$ ${o.total.toFixed(2)}</div>
+                <div class="mt-1"><i class="bi bi-trash text-danger" onclick="event.stopPropagation(); deletar('os', ${o.id})"></i></div>
+            </div>`;
+        });
+        document.getElementById('os-pendente').innerText = 'R$ '+pen.toFixed(2);
+        document.getElementById('os-pago').innerText = 'R$ '+pag.toFixed(2);
+
+        const lRev = document.getElementById('listaRevenda'); lRev.innerHTML = '';
+        let l_rev = 0, g_rev = 0;
+        db_rev.forEach((r) => {
+            g_rev += (r.custoTotal || 0);
+            if(r.vendido) l_rev += (r.venda - r.custoTotal);
+            lRev.innerHTML += `<div class="card-custom border-revenda ${r.vendido?'border-pago':''}" onclick="abrirRevenda(${r.id})">
+                <div class="fw-bold">${r.aparelho}</div>
+                <div class="small text-muted">${r.vendido?'VENDIDO':'ESTOQUE'} | Venda: R$ ${r.venda.toFixed(2)}</div>
+                <div class="mt-1"><i class="bi bi-trash text-danger" onclick="event.stopPropagation(); deletar('rev', ${r.id})"></i></div>
+            </div>`;
+        });
+
+        document.getElementById('fin-lucro-total').innerText = 'R$ '+(l_os + l_rev).toFixed(2);
+        document.getElementById('fin-lucro-os').innerText = 'R$ '+l_os.toFixed(2);
+        document.getElementById('fin-lucro-rev').innerText = 'R$ '+l_rev.toFixed(2);
+        document.getElementById('fin-gasto-total').innerText = 'R$ '+(g_os + g_rev).toFixed(2);
+        document.getElementById('detalhe-gastos').innerText = `OS: R$ ${g_os.toFixed(2)} | Revenda: R$ ${g_rev.toFixed(2)}`;
+    }
+
+    function atualizarGrafico() {
+        if(typeof Chart === 'undefined') return;
+        const ctx = document.getElementById('lucroChart').getContext('2d');
+        const lOS = parseFloat(document.getElementById('fin-lucro-os').innerText.replace('R$ ','')) || 0
+        const lRev = parseFloat(document.getElementById('fin-lucro-rev').innerText.replace('R$ ','')) || 0;
+        const gasto = parseFloat(document.getElementById('fin-gasto-total').innerText.replace('R$ ','')) || 0;
+        if(myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Lucro OS', 'Lucro Revenda', 'Gastos'],
+                datasets: [{ 
+                    data: [lOS, lRev, gasto], 
+                    backgroundColor: ['#2563eb', '#8b5cf6', '#ef4444'],
+                    borderRadius: 5
+                }]
+            },
+            options: { plugins: { legend: { display: false } } }
+        });
+    }
+
+    function deletar(tipo, id) {
+        if(confirm("Excluir?")) {
+            if(tipo === 'os') db_os = db_os.filter(x => x.id !== id);
+            else db_rev = db_rev.filter(x => x.id !== id);
+            localStorage.setItem('db_os_v91', JSON.stringify(db_os));
+            localStorage.setItem('db_rev_v91', JSON.stringify(db_rev));
+            renderTudo();
+        }
+    }
+
+    window.onload = renderTudo;
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</body>
+</html>
